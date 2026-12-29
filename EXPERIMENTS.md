@@ -8,7 +8,8 @@ This log records the question, protocol, outcome and decision for each experimen
 | H002 | Windows CPU, 3 seeds, 63,000 evaluations | [7 tiers × 30 methods](results/H002.md) | Three policies passed both large tiers |
 | H003 | Development CPU, 3 seeds, 4,500 evaluations | [3 digits tiers × 5 methods](results/H003-small.md) | Correctness passed, exploratory only |
 | H003 | Windows CPU, 3 seeds, 12,000 evaluations | [8 tiers × 5 methods](results/H003.md) | Only 59,000 cleared the screen |
-| H004 | Development CPU, 3 seeds, 1,800 evaluations | [2 digits tiers × 3 methods](results/H004-small.md) | Smoke check passed, sustained run pending |
+| H004 | Development CPU, 3 seeds, 1,800 evaluations | [2 digits tiers × 3 methods](results/H004-small.md) | Smoke check passed |
+| H004 | Windows CPU, 3 seeds, 135,000 evaluations | [3 tiers × 3 methods, by seed](results/H004.md) | Packed recovered setup in 5 of 9 runs. Zero runs passed the full screen |
 
 ### Reading the results
 
@@ -67,6 +68,22 @@ At 16,384, adaptive P95 reads took 3.131 ms versus 0.582 ms dense. At 32,768, th
 The development digits run verified packed fallback against original H003 outputs. At 1,024 records both adaptive methods recovered 99.5–99.7% of neighbors across seeds. Packed reduced P95 read time in all three seeds at this size, but neither method recovered setup costs within 100 operations. Separate synthetic checks exercised 5,000 replacements at 1,024 records and ten at 262,144. These checks are excluded from performance claims.
 
 The full Windows decision requires 5,000 replacements per seed at 59,000 MNIST records and 131,072 and 262,144 CoverType records. Record cumulative break-even, quality, late-window drift and P95 changes separately.
+
+### H004 Windows evaluation
+
+All nine stages completed. The four source hashes matched. Recalculation from the raw rows reproduced all 27 summaries and 270 timing windows. The packed path preserved the original policy’s measured recall and classification accuracy and reduced cumulative time in all nine runs.
+
+| Tier | Packed cumulative speedup across seeds | Setup recovered by 5,000 | Full screen passes |
+|---|---:|---:|---:|
+| MNIST 59,000 | 0.855×–0.996× | 0/3 | 0/3 |
+| CoverType 131,072 | 1.169×–2.077× | 3/3 | 0/3 |
+| CoverType 262,144 | 0.960×–2.004× | 2/3 | 0/3 |
+
+At 131,072 records the first observed break-even checkpoints were 2,000, 3,000 and 1,500 operations for seeds 4107, 5107 and 6107, respectively. At 262,144 records they were 2,000 and 4,000 for seeds 5107 and 6107. Checkpoints are sampled every 500 operations.
+
+Every CoverType seed missed the 70% minimum individual recall threshold. Across the two CoverType tiers, nine queries recovered zero of the dense top ten. At 262,144 records, seed 5107 delivered 2.004× cumulative speedup and 99.53% mean recall with a worst query of zero. Packing helped cumulative time, but read-tail improvement varied. On MNIST seed 4107, P95 fell from 11.923 to 2.790 ms compared with original, and dense took 1.987 ms.
+
+**Decision.** H004 establishes that packed fallback reduces cumulative cost over the original adaptive implementation on this workload. No configuration cleared the full screen. The next hypothesis should target premature early stops and evaluate worst-case recall before extending scale. Results use PCA features and a random CoverType split within the same dataset.
 
 ## Maintenance
 
