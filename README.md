@@ -2,6 +2,16 @@
 
 Can a system maintain shared context as records change and still recover the relationships a query needs? These CPU pilots test retrieval geometry before introducing learned transformer states. Labels measure classification. Agreement with dense top-ten neighbors measures a separate property.
 
+[Experiment log and tier results](EXPERIMENTS.md) · [H003 protocol](H003.md)
+
+## Run H003 on Windows
+
+From the repository root with Python 3.12 x64, run `.\Run-H003.cmd` in PowerShell. The launcher installs binary dependencies in .venv, runs the local regression suite, then benchmarks digits and MNIST. Use `.\Run-H003.cmd --small` for a digits-only check. Full runs download MNIST if needed. Return **H003-results.zip** after the final correctness message. The optional command below produces a local aggregate report.
+
+```powershell
+.\.venv\Scripts\python.exe tier_report.py H003-results.zip H003-review.md
+```
+
 ## Run H002 on Windows
 
 Use Python 3.12 x64 and PowerShell from the repository root. The launcher creates a local virtual environment, installs dependencies from PyPI and runs the tests first.

@@ -1,0 +1,66 @@
+"""Render a verified tier appendix from an H001-H003 result archive."""
+import csv
+import hashlib
+import io
+import json
+import statistics as st
+import sys
+import zipfile
+from collections import defaultdict
+from pathlib import Path
+
+
+def render(path):
+    with zipfile.ZipFile(path) as z:
+        meta = json.loads(z.read('run.json'))
+        data = list(csv.DictReader(io.StringIO(z.read('queries.csv').decode())))
+    version = 3 if 'stages' in meta else 2 if 'sources' in meta else 1
+    small = version == 3 and meta['small']
+    if version > 1 and not meta['complete']:
+        raise ValueError('Incomplete run')
+    sizes = {'digits':[256,512,1024]}
+    if not small:
+        sizes['mnist'] = [1024,4096,16384,32768] + ([59000] if version == 3 else [])
+    seeds = [4107] if version == 1 else [4107,5107,6107]
+    expected = {(d,n,s,j) for d,ns in sizes.items() for n in ns for s in seeds for j in range(100)}
+    seen = defaultdict(set)
+    groups = defaultdict(list)
+    for r in data:
+        d,n = r['dataset'],int(r['n'])
+        m = r.get('method') or r['index']+' / '+r['policy']
+        key = d,n,int(r.get('seed',4107)),int(r['query'])
+        if m in seen[key]:
+            raise ValueError('Duplicate observation')
+        seen[key].add(m)
+        groups[d,n,m].append(r)
+    methods = next(iter(seen.values()))
+    if set(seen)!=expected or len(methods)!={1:4,2:30,3:5}[version] or any(v!=methods for v in seen.values()):
+        raise ValueError('Unexpected tiers, policies, seeds or trial count')
+    out = [f'# H{version:03} tier results'+(' | local digits pilot' if small else ' | full run'),
+           '',f'{len(data):,} evaluations. Each row pools {100*len(seeds)} paired trials per method.',
+           '', 'Times are milliseconds. Read, update and paired total are medians. P95 is the read time. Recall measures overlap with the dense top ten. L1 is mean vote error. A dash means the index does not expose its scan count.',
+           '', 'Archive SHA-256 `'+hashlib.sha256(path.read_bytes()).hexdigest()+'`']
+    for dataset, ns in sizes.items():
+        for size in ns:
+            out.extend(['',f'## {dataset} | {size:,} records','',
+              '| Policy | Accuracy % | Recall % | Worst recall % | Scanned % | L1 | Read | Update | Total | P95 | Speedup |',
+              '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'])
+            def mixed(r):
+                return float(r['mixed_ms']) if version>1 else float(r['read_ms'])+float(r['update_us'])/1000
+            base = 'dense / scan' if version==2 else 'dense'
+            ref = st.median(map(mixed,groups[dataset,size,base]))
+            for m in sorted(methods,key=lambda x:(x!=base,x)):
+                rows = groups[dataset,size,m]
+                def col(k):
+                    return [float(r[k]) for r in rows]
+                scan = '–' if not rows[0]['scanned'] else f"{100*st.mean(col('scanned')):.2f}"
+                read = col('read_ms')
+                update = st.median(col('update_ms')) if version>1 else st.median(col('update_us'))/1000
+                total = st.median(map(mixed,rows))
+                p95 = st.quantiles(read,n=100,method='inclusive')[94]
+                out.append(f"| {m} | {100*st.mean(col('accuracy')):.2f} | {100*st.mean(col('recall')):.2f} | {100*min(col('recall')):.0f} | {scan} | {st.mean(col('l1')):.4g} | {st.median(read):.4f} | {update:.4f} | {total:.4f} | {p95:.4f} | {ref/total:.2f}× |")
+    return '\n'.join(out)+'\n'
+
+
+if __name__ == '__main__':
+    Path(sys.argv[2]).write_text(render(Path(sys.argv[1])),encoding='utf-8')
