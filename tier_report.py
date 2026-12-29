@@ -1,4 +1,4 @@
-"""Render a verified tier appendix from an H001-H003 result archive."""
+"""Render a verified tier appendix from an H001-H004 result archive."""
 import csv
 import hashlib
 import io
@@ -10,10 +10,48 @@ from collections import defaultdict
 from pathlib import Path
 
 
+def sustained(path, meta, data):
+    from h004 import FULL, SMALL, METHODS, summarize, a
+    small = meta['plan']==SMALL
+    plan = SMALL if small else FULL
+    count = 100 if small else 5000
+    expected = {(d,n,s) for d,ns in plan.items() for n in ns for s in a.SEEDS}
+    if not meta['complete'] or meta['plan']!=plan or meta['operations']!=count:
+        raise ValueError('Unexpected H004 plan')
+    groups = defaultdict(list)
+    for r in data:
+        for k in ('n','seed','query','accuracy'):
+            r[k] = int(r[k])
+        for k in ('read_ms','mixed_ms','recall','scored_ratio'):
+            r[k] = float(r[k])
+        groups[r['dataset'],r['n'],r['seed']].append(r)
+    stages = {(i['dataset'],i['n'],i['seed']):i for i in meta['stages']}
+    if set(groups)!=expected or set(stages)!=expected or len(meta['stages'])!=len(expected):
+        raise ValueError('Stage mismatch')
+    out = ['# H004 | '+('Development digits pilot' if small else 'Sustained operation'),
+           '',f'{count:,} paired replacements and reads per seed. Times include setup in the total. P95 measures reads only. The full column counts queries scoring at least one hub of records.',
+           '', 'Archive SHA-256 `'+hashlib.sha256(path.read_bytes()).hexdigest()+'`']
+    for d, ns in plan.items():
+        for n in ns:
+            out.extend(['',f'## {d} | {n:,} records','',
+                        '| Seed | Policy | Accuracy % | Recall % | Worst % | Full | P95 ms | Setup ms | Total ms | Speedup |',
+                        '|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|'])
+            for seed in a.SEEDS:
+                key = d,n,seed
+                batch = groups[key]
+                if len(batch)!=count*len(METHODS) or {(r['query'],r['method']) for r in batch}!={(j,m) for j in range(count) for m in METHODS}:
+                    raise ValueError('Unpaired rows')
+                for r in summarize(stages[key],batch):
+                    out.append(f"| {seed} | {r['method']} | {100*r['accuracy']:.2f} | {100*r['recall']:.2f} | {100*r['min_recall']:.0f} | {r['full_scans']} | {r['p95_read_ms']:.3f} | {r['setup_ms']:.2f} | {r['cumulative_ms']:.2f} | {r['speedup']:.3f}× |")
+    return '\n'.join(out)+'\n'
+
+
 def render(path):
     with zipfile.ZipFile(path) as z:
         meta = json.loads(z.read('run.json'))
         data = list(csv.DictReader(io.StringIO(z.read('queries.csv').decode())))
+    if "operations" in meta:
+        return sustained(path, meta, data)
     version = 3 if 'stages' in meta else 2 if 'sources' in meta else 1
     small = version == 3 and meta['small']
     if version > 1 and not meta['complete']:

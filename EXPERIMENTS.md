@@ -1,6 +1,6 @@
 # Transformer Database Research | Experiment log
 
-This log records the question, protocol, outcome and decision for each experiment. The linked tier tables are part of this document. Each includes every tested policy, dataset size, digit accuracy, mean and worst top-ten recall, scan fraction, vote error, read and update times, paired time, tail latency and speedup.
+This log records the question, protocol, outcome and decision for each experiment. The linked tier tables are part of this document. Each includes every tested policy and tier, classification accuracy, mean and worst top-ten recall, timing and speedup.
 
 | Study | Evidence | Tier tables | Decision |
 |---|---|---|---|
@@ -8,10 +8,11 @@ This log records the question, protocol, outcome and decision for each experimen
 | H002 | Windows CPU, 3 seeds, 63,000 evaluations | [7 tiers × 30 methods](results/H002.md) | Three policies passed both large tiers |
 | H003 | Development CPU, 3 seeds, 4,500 evaluations | [3 digits tiers × 5 methods](results/H003-small.md) | Correctness passed, exploratory only |
 | H003 | Windows CPU, 3 seeds, 12,000 evaluations | [8 tiers × 5 methods](results/H003.md) | Only 59,000 cleared the screen |
+| H004 | Development CPU, 3 seeds, 1,800 evaluations | [2 digits tiers × 3 methods](results/H004-small.md) | Smoke check passed, sustained run pending |
 
 ### Reading the results
 
-Each seed contributes 100 queries per tier. One paired operation replaces a record then reads context. Speedup is the dense median paired time divided by the policy median paired time within that run. H001 used gathered dense vectors. H002 and H003 use contiguous dense controls. Do not compare raw times across machines. These pilots test retrieval over PCA vectors, without transformer training.
+Each seed contributes 100 queries per tier. One paired operation replaces a record then reads context. Speedup is the dense median paired time divided by the policy median paired time within that run. H001 used gathered dense vectors. H002 and H003 use contiguous dense controls. H004 instead reports per-seed cumulative speedup including setup and uses full-scan counts in its appendix. Do not compare raw times across machines. These pilots test retrieval over PCA vectors, without transformer training.
 
 ## H001 | Does adaptive traversal beat exhaustive scoring?
 
@@ -58,6 +59,14 @@ The archive contained all 24 stages. All three source hashes matched. Recomputin
 At 16,384, adaptive P95 reads took 3.131 ms versus 0.582 ms dense. At 32,768, the adaptive median improved while mean paired time rose to 0.999 ms from 0.964 ms. At 59,000, mean paired time fell to 1.298 ms from 1.742 ms. Median tree construction and calibration took 775 and 1,247 ms respectively, excluded from speedup. At that observed mean saving the estimated setup break-even is about 4,600 paired operations. Each seed ran only 100, so durability of that saving is unknown.
 
 **Decision.** Retain the 59,000 result as a scale-specific finding. Test whether contiguous fallback instead of finishing through scattered leaves reduces tail cost. Include the extra cost of maintaining packed vectors, independent held-out queries, and long streams that reach setup break-even. Do not infer transformer performance or sublinear scaling from these PCA trials.
+
+## H004 | Does the adaptive index pay for itself?
+
+[Protocol and decision criteria](H004.md)
+
+The development digits run verified packed fallback against original H003 outputs. At 1,024 records both adaptive methods recovered 99.5–99.7% of neighbors across seeds. Packed reduced P95 read time in all three seeds at this size, but neither method recovered setup costs within 100 operations. Separate synthetic checks exercised 5,000 replacements at 1,024 records and ten at 262,144. These checks are excluded from performance claims.
+
+The full Windows decision requires 5,000 replacements per seed at 59,000 MNIST records and 131,072 and 262,144 CoverType records. Record cumulative break-even, quality, late-window drift and P95 changes separately.
 
 ## Maintenance
 
