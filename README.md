@@ -4,6 +4,12 @@ Can a system maintain shared context as records change and still recover the rel
 
 [Experiment log and tier results](EXPERIMENTS.md) · [H003 protocol](H003.md)
 
+## Run H004 on Windows
+
+[H004 protocol](H004.md) · [All experiment results](EXPERIMENTS.md)
+
+Use Python 3.12 x64 from the repository root. Run `.\Run-H004.cmd` in PowerShell. This installs binary dependencies, runs local tests, and downloads MNIST and Forest CoverType if absent. The optional `--small` switch runs only digits. Use `.\Run-H004.cmd --resume` to resume at a completed stage. Allow time for nine stages with 5,000 changes each. Return **H004-results.zip** after the final success message. For an aggregate table run `.\.venv\Scripts\python.exe tier_report.py H004-results.zip runs/H004-review.md`.
+
 ## Run H003 on Windows
 
 From the repository root with Python 3.12 x64, run `.\Run-H003.cmd` in PowerShell. The launcher installs binary dependencies in .venv, runs the local regression suite, then benchmarks digits and MNIST. Use `.\Run-H003.cmd --small` for a digits-only check. Full runs download MNIST if needed. Return **H003-results.zip** after the final correctness message. The optional command below produces a local aggregate report.
