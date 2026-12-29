@@ -6,7 +6,8 @@ This log records the question, protocol, outcome and decision for each experimen
 |---|---|---|---|
 | H001 | Windows CPU, 1 seed, 2,800 evaluations | [7 tiers × 4 methods](results/H001.md) | No policy passed both large tiers |
 | H002 | Windows CPU, 3 seeds, 63,000 evaluations | [7 tiers × 30 methods](results/H002.md) | Three policies passed both large tiers |
-| H003 | Development CPU, 3 seeds, 4,500 evaluations | [3 digits tiers × 5 methods](results/H003-small.md) | Correctness passed, full Windows run pending |
+| H003 | Development CPU, 3 seeds, 4,500 evaluations | [3 digits tiers × 5 methods](results/H003-small.md) | Correctness passed, exploratory only |
+| H003 | Windows CPU, 3 seeds, 12,000 evaluations | [8 tiers × 5 methods](results/H003.md) | Only 59,000 cleared the screen |
 
 ### Reading the results
 
@@ -36,7 +37,27 @@ All three cleared the screen individually across seeds at both sizes. Spherical 
 
 [Protocol and frozen thresholds](H003.md)
 
-Development-only digits run. Adaptive recall ranged from 99.87% to 100%, but the policy scored 86.53% to 100% of records on average and was slower than dense at all three sizes. The 59,000-record synthetic check exercised code paths only. It cannot establish MNIST performance. The Windows decision remains open.
+Development-only digits run. Adaptive recall ranged from 99.87% to 100%, but the policy scored 86.53% to 100% of records on average and was slower than dense at all three sizes. The 59,000-record synthetic check exercised code paths only. It cannot establish MNIST performance. The Windows results below determine the decision.
+
+### H003 Windows evaluation
+
+The archive contained all 24 stages. All three source hashes matched. Recomputing the summary from paired trials reproduced all 40 policy-by-tier rows. **The primary hypothesis failed the three-tier screen.** Only adaptive at 59,000 passed all four thresholds. Accuracy matched contiguous dense in aggregate at each decision tier.
+
+| MNIST | Mean / minimum recall | Accuracy | Mean scored | Full scans / 300 | Median paired ms, adaptive / dense | Speedup |
+|---:|---:|---:|---:|---:|---:|---:|
+| 16,384 | 99.07% / 80% | 95.33% | 20.15% | 31 | 0.5615 / 0.5071 | 0.90× |
+| 32,768 | 99.40% / 80% | 95.33% | 12.69% | 3 | 0.8589 / 0.9506 | 1.11× |
+| 59,000 | 99.57% / 70% | 95.67% | 8.35% | 2 | 1.2703 / 1.6731 | 1.32× |
+
+| MNIST | Seed 4107 recall / speedup | Seed 5107 | Seed 6107 |
+|---:|---:|---:|---:|
+| 16,384 | 98.6% / 1.07× | 98.9% / 0.87× | 99.7% / 0.76× |
+| 32,768 | 99.0% / 1.16× | 99.3% / 1.10× | 99.9% / 1.04× |
+| 59,000 | 99.6% / 1.97× | 99.8% / 1.23× | 99.3% / 1.50× |
+
+At 16,384, adaptive P95 reads took 3.131 ms versus 0.582 ms dense. At 32,768, the adaptive median improved while mean paired time rose to 0.999 ms from 0.964 ms. At 59,000, mean paired time fell to 1.298 ms from 1.742 ms. Median tree construction and calibration took 775 and 1,247 ms respectively, excluded from speedup. At that observed mean saving the estimated setup break-even is about 4,600 paired operations. Each seed ran only 100, so durability of that saving is unknown.
+
+**Decision.** Retain the 59,000 result as a scale-specific finding. Test whether contiguous fallback instead of finishing through scattered leaves reduces tail cost. Include the extra cost of maintaining packed vectors, independent held-out queries, and long streams that reach setup break-even. Do not infer transformer performance or sublinear scaling from these PCA trials.
 
 ## Maintenance
 
