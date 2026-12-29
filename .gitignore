@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local research data and outputs
+*.npz
+*.npy
+*.zip
+results-*/
+runs/
+data/
